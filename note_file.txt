@@ -1,0 +1,95 @@
+####Java code for Encryption & Decrption####
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.util.Base64;
+
+public class AESUtil {
+
+    public static String encryptDecrypt(String action, String input, String secret, String iv) throws Exception {
+        if (secret.length() < 32) {
+            throw new IllegalArgumentException("Secret must be at least 32 characters for AES-256.");
+        }
+        if (iv.length() != 16) {
+            throw new IllegalArgumentException("IV must be exactly 16 characters for AES-CBC.");
+        }
+
+        // Truncate secret to 32 characters (256-bit key)
+        byte[] keyBytes = secret.substring(0, 32).getBytes("UTF-8");
+        byte[] ivBytes = iv.getBytes("UTF-8");
+
+        Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+        SecretKeySpec secretKey = new SecretKeySpec(keyBytes, "AES");
+        IvParameterSpec ivSpec = new IvParameterSpec(ivBytes);
+
+        if ("encrypt".equalsIgnoreCase(action)) {
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey, ivSpec);
+            byte[] encrypted = cipher.doFinal(input.getBytes("UTF-8"));
+            return Base64.getEncoder().encodeToString(encrypted);
+        } else if ("decrypt".equalsIgnoreCase(action)) {
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, ivSpec);
+            byte[] decodedInput = Base64.getDecoder().decode(input);
+            byte[] decrypted = cipher.doFinal(decodedInput);
+            return new String(decrypted, "UTF-8");
+        }
+
+        return null;
+    }
+
+    // Example usage
+    public static void main(String[] args) throws Exception {
+        String secret = "1234567890123456789012345678901234567890123456789012345678901234"; // 64-char secret
+        String iv = "thisisa16chariv!"; // 16-char IV
+
+        String originalText = "Secret message from Java!";
+        String encrypted = encryptDecrypt("encrypt", originalText, secret, iv);
+        String decrypted = encryptDecrypt("decrypt", encrypted, secret, iv);
+
+        System.out.println("Encrypted: " + encrypted);
+        System.out.println("Decrypted: " + decrypted);
+    }
+}
+
+####Java code for for Signature####
+
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.List;
+
+public class HashUtil {
+
+    public static String generateSignature(List<String> encData, String key) throws Exception {
+        // Join the list using "-" like PHP's implode("-")
+        String joinedData = String.join("-", encData);
+
+        // Concatenate with the key
+        String combined = joinedData + key;
+
+        // Generate SHA-256 hash
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] hashBytes = digest.digest(combined.getBytes(StandardCharsets.UTF_8));
+
+        // Convert to hex string (same format as PHP's hash function)
+        StringBuilder hexString = new StringBuilder();
+        for (byte b : hashBytes) {
+            String hex = String.format("%02x", b);
+            hexString.append(hex);
+        }
+
+        return hexString.toString();
+    }
+
+    // Example usage
+    public static void main(String[] args) throws Exception {
+        List<String> encData = List.of("abc123", "456def", "hello-world");
+        String key = "thisisasecretkey";
+
+        String signature = generateSignature(encData, key);
+        System.out.println("Signature: " + signature);
+    }
+}
+
+
+#####Python#######

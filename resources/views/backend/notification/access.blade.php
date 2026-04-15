@@ -1,0 +1,241 @@
+@extends('backend.layout.app')
+@section('style_content')
+    <style>
+        .div-h-200 {
+            height: 200px;
+            overflow-y: scroll;
+        }
+    </style>
+    <link rel="stylesheet" href="{{ asset('assets/vendor/libs/checkTree/checktree.css') }}" />
+@endSection
+@section('body_content')
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show autoCloseAlert" role="alert">
+            <strong><i class="bx bx-pin"></i></strong> {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @elseif(session('warning'))
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <strong><i class="bx bx-pin"></i></strong> {{ session('warning') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @elseif(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong><i class="bx bx-pin"></i></strong> {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+    <div class="card">
+        <div class="col-md-12 p-2">
+            <div
+                class="dt-action-buttons text-xl-end text-lg-start text-md-end text-start d-flex align-items-center justify-content-end flex-sm-row flex-column mb-3 mb-md-0">
+                <div id="" class="m-1">
+                    <form id="filter-data-search-form" action="" method="get">
+                        <label><input type="input" class="form-control" name="search_key"
+                                value="{{ request()->get('search_key') }}" placeholder="Search.." aria-controls=""
+                                onkeypress="filter_data()"></label>
+                    </form>
+                </div>
+                @if (request()->has('search_key') && request()->get('search_key'))
+                    <button class="btn btn-danger m-1" tabindex="0"
+                        onclick="window.location.href = '{{ url('backend/user/roles') }}'" aria-controls="" type="button">
+                        <i class="bx bx-x-circle"></i>
+                    </button>
+                @endif
+                <div class="dt-buttons btn-group flex-wrap m-1">
+                    {{-- <button class="btn buttons-collection dropdown-toggle btn-label-secondary mx-3" tabindex="0" aria-controls="" type="button" aria-haspopup="dialog" aria-expanded="false"><span><i class="bx bx-export me-1"></i>Export</span></button> --}}
+                    <button class="btn add-new btn-primary" tabindex="0" aria-controls="" type="button"
+                        data-bs-toggle="offcanvas" data-bs-target="#offcanvasAddRole"><span><i
+                                class="bx bx-plus me-0 me-sm-1"></i><span class="">Add New
+                                Access</span></span></button>
+                </div>
+            </div>
+        </div>
+        <div class="card-datatable table-responsive">
+            <table class="datatables-users table border-top dataTable no-footer dtr-column" id=""
+                aria-describedby="">
+                <thead>
+                    <tr>
+                        <th>S.No.</th>
+                        <th>User</th>
+                        <th>Access</th>
+                        <th class="text-center">Status</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @php
+                        $sno = ($notifications->currentPage() - 1) * $notifications->perPage() + 1;
+                    @endphp
+                    @if ($notifications->isNotEmpty())
+                        @foreach ($notifications as $notification)
+                            @php
+                                $user = \App\Models\User::find($notification->user_id);
+                            @endphp
+                            <tr>
+                                <td>{{ $sno++ }}</td>
+                                <td><span class="text-truncate d-flex align-items-center">{{ $user->name }}</span></td>
+                                <td class="text-break">
+                                    {{ $notification->access ? $notification->access : 'NA' }}</span></td>
+                                <td class="text-center">
+                                    @if ($notification->status == 0)
+                                        <span class="badge bg-label-secondary">Inactive</span>
+                                    @else
+                                        <span class="badge bg-label-success">Active</span>
+                                    @endif
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-inline-block text-nowrap">
+                                        <button class="btn btn-sm btn-icon" id="edit-btn" onclick="editRole('{{ $notification->id }}','{{ $user->name }}', '{{ $notification->access }}', '{{$notification->status}}')" data-bs-toggle="offcanvas" data-bs-target="#offcanvasEditRole"><i class="bx bx-edit"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    @else
+                        <tr><td class="text-danger" colspan="99">No Record Found</td></tr>
+                    @endif
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="col-md-12 p-2">
+        {{ $notifications->appends(Request::all())->links() }}
+    </div>
+    <!-- Role add form -->
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasAddRole" aria-labelledby="offcanvasAddRoleLabel"
+        aria-modal="true" role="dialog">
+        <div class="offcanvas-header">
+            <h5 id="offcanvasAddRoleLabel" class="offcanvas-title">Add New Access</h5>
+            <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body mx-0 flex-grow-0">
+            <form action="{{ url('backend/notification/access/save') }}"
+                class="add-new-user pt-0 fv-plugins-bootstrap5 fv-plugins-framework" id="addNewUserForm"
+                novalidate method="post">
+                @csrf
+                <div class="mb-3 fv-plugins-icon-container">
+                    <div class="mb-4 col-12">
+                        <label class="form-label" for="user">User</label>
+                        <select id="user" name="user" class="form-select" required>
+                            <option value="">Select User</option>
+                            @foreach ($users as $user)
+                                <option value="{{ $user->id }}">{{ $user->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="mb-4 col-6">
+                        <label class="form-label" for="role-status">Select Status</label>
+                        <select id="role-status" name="access_status" class="form-select" required>
+                            <option value="">Select Status</option>
+                            <option value="0">Inactive</option>
+                            <option value="1">Active</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Access</label>
+                    <div class="form-control div-h-200">
+                        <ul class="tree addRoleTree">
+                            @foreach ($access as $row)
+                                <li>
+                                    <input type="checkbox" name="access[{{ $row}}]" value="true">
+                                    <label>{{ $row }}</label>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary me-sm-3 me-1 data-submit ladda-button"
+                    data-style="expand-right">Submit</button>
+                <button type="reset" class="btn btn-label-secondary" data-bs-dismiss="offcanvas">Cancel</button>
+            </form>
+        </div>
+    </div>
+    <!-- Role edit form -->
+    <div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasEditRole" aria-labelledby="offcanvasEditRoleLabel"
+        aria-modal="true" role="dialog">
+        <div class="offcanvas-header">
+            <h5 id="offcanvasEditRoleLabel" class="offcanvas-title">Edit Access</h5>
+            <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body mx-0 flex-grow-0">
+            <form action="{{ url('backend/notification/access/save') }}"
+                class="add-new-user pt-0 fv-plugins-bootstrap5 fv-plugins-framework" id="addNewUserForm"
+                novalidate method="post">
+                @csrf
+                <input type="hidden" id="edit-id" name="access_id" />
+                <div class="mb-3 fv-plugins-icon-container">
+                    <label class="form-label" for="edit-name">User</label>
+                    <input type="text" class="form-control" id="edit-name" placeholder="Enter Role Name"
+                        name="user" aria-label="Enter Role Name" value="{{ old('name') }}" required>
+                    <div class="fv-plugins-message-container fv-plugins-message-container--enabled invalid-feedback">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="mb-4 col-6">
+                        <label class="form-label" for="edit-status">Select Status</label>
+                        <select id="edit-status" name="access_status" class="form-select" required>
+                            <option value="">Select Status</option>
+                            <option value="0">Inactive</option>
+                            <option value="1">Active</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Access</label>
+                    <div class="form-control div-h-200">
+                        <ul class="tree editTree">
+                            @foreach ($access as $row)
+                                <li>
+                                    <input type="checkbox" data-value="{{$row}}" name="access[{{$row}}]" value="true">
+                                    <label>{{ $row }}</label>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary me-sm-3 me-1 data-submit ladda-button"
+                    data-style="expand-right">Submit</button>
+                <button type="reset" class="btn btn-label-secondary" data-bs-dismiss="offcanvas">Cancel</button>
+            </form>
+        </div>
+    </div>
+@endSection
+@section('script_content')
+    <script src="{{ asset('assets/vendor/libs/checkTree/rolePermissiontree.js') }}"></script>
+    <script>
+        $(function() {
+            $('ul.tree').rolePermissionTree({
+                labelAction: "expand",
+            });
+        });
+
+        function editRole(id, name, access, status) {
+            $("#edit-id").val(id);
+            $("#edit-name").val(name);
+            $("#edit-status").val(status);
+            if (access) {
+                unset();
+                access = Object.keys($.parseJSON(access));
+                $('.editTree input[type="checkbox"]').each(function(index, elem) {
+                    if ($.inArray($(elem).data('value'), access) !== -1) {
+                        $(elem).prop('checked', true).addClass('checked').siblings(".checkbox").addClass('checked');
+                    }
+                });
+            }
+        }
+        function unset() {
+            $('ul.tree').find('.checkbox')
+            .removeClass('checked half_checked')
+            .siblings(':checkbox').prop('checked', false);
+        }
+
+        function filter_data() {
+            if (event.key === "Enter") {
+                document.getElementById('filter-data-search-form').submit();
+            }
+        }
+    </script>
+@endSection
